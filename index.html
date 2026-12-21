@@ -161,7 +161,7 @@ body.film #creditOption{display:none}
 <div id="stage">
 <canvas id="scene"></canvas><button hidden id="exit" style="position:absolute;top:14px;left:14px" data-icon="edit">Edit</button>
 <div class="meta"><span id="count"></span></div>
-<div class="float"><button id="edit" class="primary" data-icon="edit">Edit</button><div id="sizes" aria-label="Domino count"><button data-size="2000">Small<b>2k</b></button><button data-size="4000">Medium<b>4k</b></button><button data-size="6000">Large<b>6k</b></button></div></div>
+<div class="float"><button id="edit" class="primary" data-icon="edit">Edit</button><div id="sizes" role="group" aria-label="Dominoes per row"><button data-size="40" aria-label="40 dominoes per row">40<b>per row</b></button><button data-size="48" aria-label="48 dominoes per row">48<b>per row</b></button><button data-size="64" aria-label="64 dominoes per row">64<b>per row</b></button></div></div>
 <div class="tools"><button id="plus" title="Zoom in" data-icon="plus"></button><button id="minus" title="Zoom out" data-icon="minus"></button><button id="top" title="Top view" aria-label="Top view" data-icon="cube"></button><button id="reset" title="Fit design" data-icon="fit"></button></div>
 <div class="bar"><button class="primary" id="play" title="Play" data-icon="play"></button><button id="restart" class="plain" title="Reset" data-icon="restart"></button><input id="seek" type="range" min="0" max="25" step=".01" value="0" aria-label="Video position"><time>0:00 <span>/ 0:25</span></time><button id="sound" class="plain" title="Sound" data-icon="sound"></button><button class="plain" id="full" title="Full screen" data-icon="fit"></button></div>
 <label id="creditOption" title="Show the logo and app address at the end of the video"><input autocomplete="off" type="checkbox" id="credit">Show logo ⭐</label>
@@ -4119,18 +4119,39 @@ function glyph(c){
 }
 const splitter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null
 const segments=s=>splitter?Array.from(splitter.segment(s),x=>x.segment):Array.from(s)
-function balanced(msg){
+const smallLetters={}
+'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('').forEach((c,i)=>smallLetters[c]=[
+ '25755','65656','34443','65556','74647','74644','34553','55755','72227','71152','55655','44447','57755','57555','25552','65644','25573','65655','34216','72222','55557','55552','55775','55255','55222','71247',
+ '75557','26227','71247','71217','55711','74617','34757','71122','75757','75716'
+][i])
+function compactGlyph(c){
+ const [base,accent]=c.normalize('NFD')
+ if(base==='I')return {w:1,arr:[[0,0],[0,1],[0,2],[0,3],[0,4]]}
+ const wide={M:[17,27,21,17,17],W:[17,17,21,21,10],N:[9,13,11,9,9]}
+ const rows=wide[base]||smallLetters[base],width=base==='N'?4:wide[base]?5:3
+ if(!rows){
+  if(c===' ')return {arr:[],w:2}
+  const g=glyph(c)
+  return {...g,arr:g.arr.map(([x,y])=>[x,Math.round(y*2/3)])}
+ }
+ const arr=[]
+ for(let y=0;y<5;y++)for(let x=0;x<width;x++)if(+rows[y]&(1<<(width-x-1)))arr.push([x,y])
+ if(accent)arr.push(...(accent==='̈'?[[0,-2],[2,-2]]:accent==='̧'?[[1,5],[0,6]]:accent==='̂'?[[0,-2],[1,-3],[2,-2]]:[[1,-2],[accent==='̀'?0:2,-3]]))
+ return {w:width,arr}
+}
+function balanced(msg,letter,limit){
  const rows=msg.split(/\n+/).map(s=>s.trim()).filter(Boolean)
- if(rows.length>22)return balanced(rows.join(' '))
+ if(rows.length>22)return balanced(rows.join(' '),letter,limit)
  const widths=new Map()
  const measure=s=>Array.from(s).reduce((n,c)=>{
-  if(!widths.has(c))widths.set(c,glyph(c).w+1)
+  if(!widths.has(c))widths.set(c,letter(c).w+1)
   return n+widths.get(c)
  },-1)
  const ratio=portrait?9/16:16/9
  let best=Infinity,result=[]
  const extra=motif==='None'?0:motif==='Custom'?(customArt.h||customArt.size||26)+3:18
- for(let cap=portrait?38:54;cap<=(portrait?100:160);cap+=3){
+ const longest=Math.max(0,...rows.flatMap(row=>row.split(/\s+/).map(measure)))
+ for(let cap=limit;cap>=Math.min(limit,Math.max(longest,portrait?26:44));cap-=2){
   let lines=[],penalty=0
   for(let row of rows){
    let words=row.split(/\s+/),line=''
@@ -4139,13 +4160,13 @@ function balanced(msg){
     while(measure(word)>cap){
      let chars=Array.from(word),n=1
      while(n<chars.length&&measure(chars.slice(0,n+1).join(''))<=cap)n++
-     lines.push(chars.slice(0,n).join(''));word=chars.slice(n).join('');penalty+=8
+     lines.push(chars.slice(0,n).join(''));word=chars.slice(n).join('');penalty+=14
     }
     line+= (line?' ':'')+word
    }
    if(line)lines.push(line)
   }
-  let w=Math.max(...lines.map(measure)),h=lines.length*9+extra+lines.filter(l=>/[À-Ý]/.test(l)).length*3
+  let w=Math.max(...lines.map(measure)),h=lines.length*(letter===glyph?9:7)+extra+lines.filter(l=>/[À-Ý]/.test(l)).length*3
   let score=Math.max(w/ratio,h)+penalty+lines.reduce((z,l)=>z+(1-measure(l)/w)**2*4,0)
   if(score<best){best=score;result=lines}
  }
@@ -4154,18 +4175,11 @@ function balanced(msg){
 
 function artwork(){
  const msg=id('message').value.trim().normalize('NFC').toUpperCase().replace(/[‘’]/g,"'").replace(/[–—]/g,'-').replace(/…/g,'...').replace(/❤️?/gu,'♥')
- let lines=[],max=portrait?8:15
- for(let para of msg.split(/\n/)){
-  let row=''
-  for(let w of para.trim().split(/\s+/)){
-   if(row&&row.length+w.length>=max){lines.push(row);row=''}
-   if(w.length>max+3){let chars=Array.from(w);while(chars.length>max+3)lines.push(chars.splice(0,max).join(''));w=chars.join('')}
-   row+=(row?' ':'')+w
-  }
-  if(row)lines.push(row)
- }
+ const W=columns-2
+ const compact=columns<64&&msg.length>(columns===40?28:56)
+ const letter=compact?compactGlyph:glyph
+ const lines=balanced(msg,letter,W)
  const long=msg.length>35||lines.length>5
- if(long)lines=balanced(msg)
  let dots=[],pal=palette(),pat=patterns[motif]||[],h=0,w=0
  if(motif==="Custom"){dots=customArt.dots.slice();h=customArt.h||customArt.size||26;w=customArt.w||customArt.size||26}
  if(pat.length){
@@ -4194,13 +4208,13 @@ function artwork(){
   }
  }
  const source=motif==='Custom'&&customArt?.source
- const rawWidth=source?customArt.w:0
+ 
  const pictureWidth=w
  const picture=dots,pictureHeight=h
 
  dots=[];h=0
  for(let [idx,line] of lines.entries()){
-  let chars=Array.from(line,glyph),width=chars.reduce((a,g)=>a+g.w+1,-1),left=-(width-1)/2
+  let chars=Array.from(line,letter),width=chars.reduce((a,g)=>a+g.w+1,-1),left=-(width-1)/2
   w=Math.max(w,width)
   if(h)h+=2
   if(chars.some(g=>g.arr.some(p=>p[1]<0)))h+=3
@@ -4208,23 +4222,11 @@ function artwork(){
    let c=long&&theme==='Rainbow'?['#b51c41','#a4430e','#00644d','#0059b9','#6237b9'][idx%5]:theme==='Rainbow'?pal[i%pal.length]:theme==='Christmas'?pal[idx%2?0:2]:theme==='Love'?pal[0]:pal[0]
    g.arr.forEach(([x,y])=>dots.push([left+x,h+y,c]));left+=g.w+1
   })
-  h+=7
+  h+=compact?5:7
  }
  const text=dots,textH=h,gap=h&&pictureHeight?3:0
- const fullH=h+gap+pictureHeight
- const baseW=Math.max(2,w)
- let best=Infinity,scale=1
- for(let bw=4;bw<=148;bw+=2){
-  let factor=(bw-2)/baseW
-  const bh=Math.max(4,Math.round(fullH*factor))+2
-  if(bh>235)continue
-  const estimate=bw*(bh+9.9+Math.log2(bw))+26
-  const score=Math.abs(estimate-density)+(text.length&&factor<1?(1-factor)*200:0)
-  if(score<best){best=score;scale=factor}
- }
+ const scale=W/Math.max(1,w)
  dots=[]
- if(text.length)scale=Math.max(1,scale)
- const W=Math.max(2,Math.round(w*scale))
  function raster(items,width,height,top,finalW,finalH){
   const pixels=new Map()
   for(let [x,y,c] of items)pixels.set(y*width+Math.round(x+(width-1)/2),c)
@@ -4233,15 +4235,15 @@ function artwork(){
    if(c)dots.push([x-(finalW-1)/2,y+top,c])
   }
  }
- h=Math.round(textH*scale)
- if(text.length){
-  if(scale<1){
-   for(let [x,y,c] of text)dots.push([x*scale,Math.round(y*scale),c])
-  }else raster(text,w,textH,0,W,h)
- }
+ const textScale=scale<1.32?1:scale
+ h=Math.round(textH*textScale)
+ if(text.length)raster(text,w,textH,0,Math.round(w*textScale),h)
  if(picture.length){
-  h+=Math.round(gap*scale)
-  let pw=Math.max(1,Math.round(pictureWidth*scale)),ph=Math.max(1,Math.round(pictureHeight*scale))
+  h+=Math.round(gap*textScale)
+  const aspect=source?source.w/source.h:pictureWidth/pictureHeight
+  const maxWidth=lines.length>2&&!source?Math.round(W*.38):lines.length&&!source?Math.round(W*.8):W
+  const pw=Math.max(1,Math.min(maxWidth,Math.round(aspect*W*2)))
+  const ph=Math.max(1,Math.round(pw/aspect))
   if(source){
    const src=document.createElement('canvas'),out=document.createElement('canvas')
    src.width=source.w;src.height=source.h;out.width=pw;out.height=ph
@@ -4393,8 +4395,8 @@ let motionRows=[]
 function generate(){
  art=artwork()
  let {dots,w,h,offset}=art,pal=palette()
- let lanes=Math.ceil((w+2)/2)
- boardW=lanes*2;lanes=boardW;boardH=h+2
+ let lanes=columns
+ boardW=lanes;boardH=h+2
  rows=[]
  function row(x,z,az,count,width,paint,kind){
   let r={x,z,az,count,width,mass:width*count,pitch:1,align:1,kind,start:0}
@@ -4742,7 +4744,9 @@ function render(t=time,studio=!film){
 function resize(){
  if(exporting)return
  let w=stage.clientWidth,h=stage.clientHeight,r=portrait?9/16:16/9
- if(film){w=Math.min(w,Math.max(120,h-100)*r);h=w/r}
+ const margin=film&&w<Math.max(120,h-100)*r+220?62:0
+ if(film){w=Math.min(w,Math.max(120,h-100-margin)*r);h=w/r}
+ canvas.style.top=margin+'px'
  canvas.style.bottom=film?'92px':'0px'
  let px=Math.min(2,window.devicePixelRatio)
  canvas.style.width=w+'px';canvas.style.height=h+'px';renderer.setSize(Math.round(w*px),Math.round(h*px),false)
@@ -4943,7 +4947,7 @@ const params=()=>Object.fromEntries(pref.map(k=>[k,k==='party'?id(k).checked:id(
 function remember(){
  duration=+id('len').value;id('seek').max=duration
  if(!loaded)return
- try{localStorage.setItem('domino-cards-v3',JSON.stringify({motif,theme,seed,portrait,inks,customArt,example,density,message:id('message').value,...params()}))}catch{}
+ try{localStorage.setItem('domino-cards-v3',JSON.stringify({motif,theme,seed,portrait,inks,customArt,example,columns,message:id('message').value,...params()}))}catch{}
 }
 function restore(){
  try{
@@ -4951,7 +4955,7 @@ function restore(){
   if(d&&themes[d.theme]){
    for(let k of pref)if(k==='party')id(k).checked=d[k];else id(k).value=d[k]
    ;({motif,theme,seed,portrait,inks,customArt}=d)
-   density=[2000,4000,6000].includes(d.density)?d.density:2000;example=d.example??(d.message==='LOVE');id('message').value=d.message;id('vertical').classList.toggle('on',portrait);id('wide').classList.toggle('on',!portrait)
+   columns=[40,48,64].includes(d.columns)?d.columns:({2000:40,4000:48,6000:64}[d.density]||48);example=d.example??(d.message==='LOVE');id('message').value=d.message;id('vertical').classList.toggle('on',portrait);id('wide').classList.toggle('on',!portrait)
   }
  }catch{}
  loaded=true
@@ -4965,15 +4969,15 @@ function editColors(){
  })
 }
 id('clear').onclick=()=>{delete inks[theme];editColors();choices();rebuild()}
-let density=2000
+let columns=48
 const sizes=[...document.querySelectorAll('#sizes button')],routes=[...document.querySelectorAll('#routes button')]
 function selectButtons(){
  for(let b of [...sizes,...routes]){
-  let selected=b.dataset.size?density===+b.dataset.size:routes.indexOf(b)===id('route').selectedIndex
+  let selected=b.dataset.size?columns===+b.dataset.size:routes.indexOf(b)===id('route').selectedIndex
   b.classList.toggle('on',selected);b.ariaPressed=selected
  }
 }
-for(let b of sizes)b.onclick=()=>{density=+b.dataset.size;rebuild()}
+for(let b of sizes)b.onclick=()=>{columns=+b.dataset.size;rebuild()}
 routes.forEach((b,i)=>b.onclick=()=>{id('route').selectedIndex=i;rebuild()})
 for(let k of pref)id(k).onchange=rebuild
 let decoder

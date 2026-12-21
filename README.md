@@ -26,7 +26,7 @@
 | Full HD · 1080p | 60 fps |
 | 4K UHD · 2160p | 30 fps |
 
-The **2k, 4k and 6k** buttons control the approximate domino count. Video resolution is a separate setting. For a detailed photo, try Large and Full HD.
+Choose **40, 48 or 64 dominoes per row**. The board grows vertically to fit your message. Try 48 for everyday use or 64 for photos. Video resolution is a separate setting.
 
 ![Export settings](images/export.jpg)
 
