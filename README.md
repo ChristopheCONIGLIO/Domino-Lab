@@ -8,7 +8,7 @@
 
 ## Make your first card
 
-1. **Write a message.** On a phone, tap **Edit**. Enter up to 48 characters and select **Done**.
+1. **Write a message.** On a phone, tap **Edit**. Enter up to 150 characters and select **Done**.
 2. **Add a picture.** Choose **Add photo**, **Add emoji** or **Try a preset**. You can leave the message blank.
 3. **Choose a path.** Try Bridge, Spiral or Slalom. Pick a color palette and a reveal pattern.
 4. **Press Play.** Scrub through the animation to check the timing. Pick 10, 15 or 25 seconds.

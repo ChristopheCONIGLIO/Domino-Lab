@@ -125,6 +125,11 @@ aside section{padding-top:0;border-top:none;margin-top:18px}
 #settings .row:last-child{flex-wrap:wrap;gap:4px}#settings .row:last-child label{width:100%;margin-bottom:5px}
 #extras{margin-top:5px;padding-bottom:12px}
 @media(max-width:800px){.float{justify-content:flex-start;gap:10px}.meta{top:68px}#edit{height:44px;padding:0 12px}#sizes{flex:1;max-width:275px;margin-left:auto}#sizes button{width:auto;flex:1;height:37px;font-size:11px}#sizes b{font-size:10px}#routes svg{height:34px}.open aside{padding-top:0;max-height:96%;overscroll-behavior:contain}aside>.row:first-child{position:sticky;top:0;background:white;z-index:5;padding:12px 0 5px}#sources{max-width:min(290px,36dvh)}}
+#creditOption{position:absolute;left:16px;bottom:104px;display:flex;align-items:center;gap:7px;cursor:pointer;background:#ffffffed;padding:9px 11px;border:1px solid var(--line);border-radius:11px;box-shadow:var(--shade);font-size:12px;letter-spacing:0;font-weight:600}
+#credit{width:17px;height:17px;margin:0;cursor:pointer}
+body.film #creditOption{display:none}
+@media(min-width:1310px){#creditOption{bottom:38px}}
+@media(max-width:800px){#creditOption{bottom:calc(80px + env(safe-area-inset-bottom));left:12px;font-size:11px}}
 </style></head>
 <body>
 <header>
@@ -134,7 +139,7 @@ aside section{padding-top:0;border-top:none;margin-top:18px}
 </header>
 <main><div id="backdrop"></div><aside>
 <div class="row"><label for="message">Message <small>optional</small></label><button id="empty" title="Clear text" aria-label="Clear text">×</button><small id="length"></small><button class="primary" id="done">Done</button></div>
-<textarea id="message" maxlength="48" rows="2" placeholder="Add a message…" spellcheck="false">LOVE</textarea>
+<textarea id="message" data-limit="150" rows="3" placeholder="Add a message…" spellcheck="false">LOVE</textarea>
 <div id="sources">
 <label id="photo"><svg viewBox="0 0 56 56" fill="none" aria-hidden="true"><rect x="4" y="12" width="38" height="34" rx="6" fill="#8bc7ff" transform="rotate(-12 23 29)"/><rect x="10" y="10" width="40" height="36" rx="6" fill="#fff" stroke="#177fe9" stroke-width="2.6"/><circle cx="22" cy="21" r="4" fill="#ffb535"/><path d="M14 39l10-11 5 5 8-11 9 11v9H14z" fill="#2287f2"/></svg><canvas hidden id="photoMini"></canvas><span>Add photo</span><input id="upload" type="file" accept="image/*,.heic,.heif" aria-label="Add photo"></label>
 <button id="custom"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="22" fill="#ffbc28"/><circle cx="28" cy="26" r="21" fill="#ffda54"/><path d="M18 23q3-6 6 0m8 0q3-6 6 0" stroke="#583315" stroke-width="3.3" stroke-linecap="round" fill="none"/><path d="M16 30Q28 35 40 30C39 45 17 45 16 30" fill="#583315"/><path d="M21 39q6-6 14 0-7 6-14 0" fill="#ff7582"/></svg><strong hidden></strong><span>Add emoji</span></button>
@@ -159,6 +164,7 @@ aside section{padding-top:0;border-top:none;margin-top:18px}
 <div class="float"><button id="edit" class="primary" data-icon="edit">Edit</button><div id="sizes" aria-label="Domino count"><button data-size="2000">Small<b>2k</b></button><button data-size="4000">Medium<b>4k</b></button><button data-size="6000">Large<b>6k</b></button></div></div>
 <div class="tools"><button id="plus" title="Zoom in" data-icon="plus"></button><button id="minus" title="Zoom out" data-icon="minus"></button><button id="top" title="Top view" aria-label="Top view" data-icon="cube"></button><button id="reset" title="Fit design" data-icon="fit"></button></div>
 <div class="bar"><button class="primary" id="play" title="Play" data-icon="play"></button><button id="restart" class="plain" title="Reset" data-icon="restart"></button><input id="seek" type="range" min="0" max="25" step=".01" value="0" aria-label="Video position"><time>0:00 <span>/ 0:25</span></time><button id="sound" class="plain" title="Sound" data-icon="sound"></button><button class="plain" id="full" title="Full screen" data-icon="fit"></button></div>
+<label id="creditOption" title="Show the logo and app address at the end of the video"><input autocomplete="off" type="checkbox" id="credit">Show logo ⭐</label>
 <div id="notice" hidden></div></div></main>
 <dialog id="emojiModal"><h2>Custom emoji</h2><p>Type or paste one emoji. Its colors come from your device.</p><div id="emojiList"></div><input id="symbol" aria-label="Emoji" type="text" maxlength="32" placeholder="🎅" autocomplete="off"><p id="validation" role="status"></p><div class="row"><button id="discard">Cancel</button><button id="apply" class="primary">Use emoji</button></div></dialog>
 <dialog id="modal"><h2>Export MP4</h2><p id="status"></p><div id="options"><label for="quality">Quality</label><select id="quality"><option value="2160">4K UHD · 2160p · 30 fps</option><option value="1080" selected>Full HD · 1080p · 60 fps</option><option value="720">HD · 720p · 30 fps</option></select><button class="primary" id="save" data-icon="download">Create video</button></div><progress max="1" value="0" hidden></progress><a id="download" class="primary" download="Domino-Lab.mp4" hidden>Download MP4</a><button id="cancel">Cancel</button></dialog>
@@ -4111,8 +4117,43 @@ function glyph(c){
  if(base.length>1)arr.push(...(base[1]==='̈'?[[1,-2],[3,-2]]:base[1]==='̧'?[[2,7],[1,8]]:base[1]==='̂'?[[1,-2],[2,-3],[3,-2]]:[[2,-2],[base[1]==='̀'?1:3,-3]]))
  return {w:cols.length,arr}
 }
+const splitter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null
+const segments=s=>splitter?Array.from(splitter.segment(s),x=>x.segment):Array.from(s)
+function balanced(msg){
+ const rows=msg.split(/\n+/).map(s=>s.trim()).filter(Boolean)
+ if(rows.length>22)return balanced(rows.join(' '))
+ const widths=new Map()
+ const measure=s=>Array.from(s).reduce((n,c)=>{
+  if(!widths.has(c))widths.set(c,glyph(c).w+1)
+  return n+widths.get(c)
+ },-1)
+ const ratio=portrait?9/16:16/9
+ let best=Infinity,result=[]
+ const extra=motif==='None'?0:motif==='Custom'?(customArt.h||customArt.size||26)+3:18
+ for(let cap=portrait?38:54;cap<=(portrait?100:160);cap+=3){
+  let lines=[],penalty=0
+  for(let row of rows){
+   let words=row.split(/\s+/),line=''
+   for(let word of words){
+    if(line&&measure(line+' '+word)>cap){lines.push(line);line=''}
+    while(measure(word)>cap){
+     let chars=Array.from(word),n=1
+     while(n<chars.length&&measure(chars.slice(0,n+1).join(''))<=cap)n++
+     lines.push(chars.slice(0,n).join(''));word=chars.slice(n).join('');penalty+=8
+    }
+    line+= (line?' ':'')+word
+   }
+   if(line)lines.push(line)
+  }
+  let w=Math.max(...lines.map(measure)),h=lines.length*9+extra+lines.filter(l=>/[À-Ý]/.test(l)).length*3
+  let score=Math.max(w/ratio,h)+penalty+lines.reduce((z,l)=>z+(1-measure(l)/w)**2*4,0)
+  if(score<best){best=score;result=lines}
+ }
+ return result
+}
+
 function artwork(){
- const msg=id('message').value.trim().toUpperCase().replace(/❤️?/gu,'♥')
+ const msg=id('message').value.trim().normalize('NFC').toUpperCase().replace(/[‘’]/g,"'").replace(/[–—]/g,'-').replace(/…/g,'...').replace(/❤️?/gu,'♥')
  let lines=[],max=portrait?8:15
  for(let para of msg.split(/\n/)){
   let row=''
@@ -4123,6 +4164,8 @@ function artwork(){
   }
   if(row)lines.push(row)
  }
+ const long=msg.length>35||lines.length>5
+ if(long)lines=balanced(msg)
  let dots=[],pal=palette(),pat=patterns[motif]||[],h=0,w=0
  if(motif==="Custom"){dots=customArt.dots.slice();h=customArt.h||customArt.size||26;w=customArt.w||customArt.size||26}
  if(pat.length){
@@ -4162,7 +4205,7 @@ function artwork(){
   if(h)h+=2
   if(chars.some(g=>g.arr.some(p=>p[1]<0)))h+=3
   chars.forEach((g,i)=>{
-   let c=theme==='Rainbow'?pal[i%pal.length]:theme==='Christmas'?pal[idx%2?0:2]:theme==='Love'?pal[0]:pal[0]
+   let c=long&&theme==='Rainbow'?['#b51c41','#a4430e','#00644d','#0059b9','#6237b9'][idx%5]:theme==='Rainbow'?pal[i%pal.length]:theme==='Christmas'?pal[idx%2?0:2]:theme==='Love'?pal[0]:pal[0]
    g.arr.forEach(([x,y])=>dots.push([left+x,h+y,c]));left+=g.w+1
   })
   h+=7
@@ -4180,6 +4223,7 @@ function artwork(){
   if(score<best){best=score;scale=factor}
  }
  dots=[]
+ if(text.length)scale=Math.max(1,scale)
  const W=Math.max(2,Math.round(w*scale))
  function raster(items,width,height,top,finalW,finalH){
   const pixels=new Map()
@@ -4208,7 +4252,7 @@ function artwork(){
   }else raster(picture,pictureWidth,pictureHeight,h,pw,ph)
   h+=ph
  }
- return {dots,w:W,h:Math.max(h,4),offset:(h-1)/2}
+ return {dots,long,w:W,h:Math.max(h,4),offset:(h-1)/2}
 
 }
 const stage=id('stage'),canvas=id('scene'),renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true})
@@ -4294,9 +4338,9 @@ function simulate(rows){
  for(let i=0;i<N;i++){rows[i].hit=Infinity;rows[i].samples=[]}
  rows[0].hit=0;v[0]=4.6
  let last=0,end=0
- for(let step=0;step<360*32;step++){
+ for(let step=0;step<360*Math.max(32,N*.15);step++){
   let t=step*dt
-  for(let i=0;i<=last;i++){
+  for(let i=Math.max(0,last-26);i<=last;i++){
    sin[i]=Math.sin(a[i]);cos[i]=Math.cos(a[i])
    if(step%3===0)rows[i].samples.push(a[i])
    v[i]+=dt*(1.5*g*(H*sin[i]-D*cos[i])/(H*H+D*D)-.12*v[i])
@@ -4327,7 +4371,7 @@ function simulate(rows){
    }
    if(a[last]+dt*v[last]>pi/2)v[last]=v[last]>1?-.115*v[last]:(pi/2-a[last])/dt
   }
-  for(let i=0;i<=last;i++){
+  for(let i=Math.max(0,last-26);i<=last;i++){
    if(i<last-26){v[i]=0;continue}
    a[i]=clamp(a[i]+dt*v[i],0,pi/2)
    if(a[i]===0&&v[i]<0)v[i]=0
@@ -4473,6 +4517,10 @@ function generate(){
  for(let r of motionRows){r.z=-r.z;r.az=pi-(r.az??pi)}
  for(let m of props.children)m.position.z=-m.position.z
  let keys=[[0,.56],[rows[straight].hit,3.7],[rows[fanAt].hit,7.85],[rows[gridAt].hit,12.6],[finish,20.65],[finish+.49,21.65]]
+ if(art.long){
+  for(let k=0;k<4;k++)keys[k][1]*=.64
+  keys[4][1]=17.6;keys[5][1]=18.55
+ }
  timing=(t,reverse=false)=>{
   let i=reverse?0:1,k=1
   while(k<keys.length-1&&keys[k][i]<t)k++
@@ -4507,8 +4555,6 @@ confetti.frustumCulled=false;scene.add(confetti)
 let rand=i=>Math.sin(i*351.54+14.28)*43758.5%1
 function update(t,studio){
  let pal=palette(),clock=timing(t)*120,first=rows[0]
- const retreat=studio?0:smooth((t-15.6)/4.8)*Math.max(boardH,boardW/camera.aspect)
- props.position.z=-retreat
  ball.position.x=first.x-Math.sin(first.az)*(t<.56?2.7-2.05*t/.56:.65+.54*(1-Math.exp(-4*(t-.56))))
  ball.position.z=first.z-first.cosDir*(t<.56?2.7-2.05*t/.56:.65+.54*(1-Math.exp(-4*(t-.56))))
  ballShade.position.set(ball.position.x+.06,.01,ball.position.z-.08)
@@ -4519,7 +4565,6 @@ function update(t,studio){
  tiles.forEach((p,i)=>{
   let r=p.r,a=r.angle,c=Math.cos(a),s=Math.sin(a),shift=.775*s+.17*(1-c)
   dummy.position.set(p.x+.009*Math.sin(i*45)+p.sin*shift,(r.y||0)+.775*c+.17*s,p.z+.013*Math.sin(i*37)+p.cos*shift)
-  if(r.kind!=='grid')dummy.position.z-=retreat
   if(studio&&r.kind==='grid'){
    dummy.rotation.set(.53,p.angle+pi,0,'YXZ')
    dummy.position.y=.775*Math.cos(.53)+.17*Math.sin(.53)
@@ -4554,10 +4599,10 @@ function frame(target,az,el,dist){
 }
 function fit(az,el){
  let center=bounds.getCenter(V()),q=V(),d=0,k=Math.tan(camera.fov*pi/360)
- if(photoFocus)center.set(0,.7,1.65)
+ if(photoFocus||art.long)center.set(0,.7,1.65)
  frame(center,az,el,1);let inv=camera.quaternion.clone().invert()
  for(let p of tiles){
-  if(photoFocus&&p.r.kind!=="grid")continue
+  if((photoFocus||art.long)&&p.r.kind!=="grid")continue
   q.set(p.x,.7,p.z).sub(center).applyQuaternion(inv)
   d=Math.max(d,q.z+Math.max((Math.abs(q.x)+1.4)/camera.aspect,Math.abs(q.y)+1.4)/k)
  }
@@ -4570,24 +4615,33 @@ function follow(t){
  return V(mix(a.x,b.x,f),.76+mix(a.y||0,b.y||0,f),mix(a.z,b.z,f))
 }
 function filmCamera(t){
+ const clock=t
+ if(art.long)t=clock<8.064?clock/.64:12.6+(clock-8.064)*8.05/9.536
  let side=seed%2?-1:1,ratio=camera.aspect,k=Math.tan(camera.fov*pi/360),r=rows[0]
  if(t<3.7){
-  let f=smooth((t-.3)/3.4),p=follow(t+.09)
+  let f=smooth((t-.3)/3.4),p=follow(clock+.09)
   p.x-=r.sinDir*(1-f)*.95;p.z-=r.cosDir*(1-f)*.95
   frame(p,r.az+pi-side*mix(.69,1.12,f),mix(id("route").selectedIndex===1?.93:.34,.62,f),mix(8.9,11,f)/Math.sqrt(Math.min(1,ratio)))
  }else if(t<7.6){
-  let f=smooth((t-3.7)/3.9),p=follow(t+.08)
+  let f=smooth((t-3.7)/3.9),p=follow(clock+.08)
   frame(p,side*mix(.78,.28,f),mix(.84,1.12,f),mix(id('route').selectedIndex===1?21:15,10,f)/Math.min(1,ratio))
  }else if(t<12.15){
-  let f=(t-7.6)/4.55,p=follow(t)
+  let f=(t-7.6)/4.55,p=follow(clock)
   let span=10+boardW*f
   let d=Math.max(span/ratio,span*.7)/(2*k)
   let el=Math.min(mix(.86,1.23,f),Math.acos(clamp((boardH/2+3-p.z)/d,0,.68)))
   frame(p,-side*.13*(1-f),el,d)
  }else{
+  if(art.long){
+   const f=smooth((clock-7.77)/9.6),distance=Math.max((boardW+6)/ratio,boardH+5)/(2*k)
+   let p=follow(clock)
+   p.z=mix(Math.min(2.85,p.z+boardH*.12),2.85,f);p.y=.45
+   frame(p,0,mix(1.13,1.5705,f),mix((boardW+7)/(2*k*ratio),distance,f))
+   return
+  }
   const reveal=smooth((t-12.15)/8.5),finish=clamp((t-20.65)/4.35)
   const glide=1-(1-finish)**2
-  const p=follow(t)
+  const p=follow(clock)
   p.z=mix(Math.min(p.z,2.85),2.85,reveal);p.y=mix(.76,.38,reveal)
   const fitDist=Math.max(boardW/ratio,boardH)/(2*k)
   const startDist=Math.max((boardW+10)/ratio,(boardW+10)*.7)/(2*k)
@@ -4625,6 +4679,54 @@ function draw(t,studio){
  renderer.render(lensScene,camera)
 }
 
+const badgeCanvas=document.createElement('canvas')
+badgeCanvas.width=1600;badgeCanvas.height=254
+const paint=badgeCanvas.getContext('2d')
+paint.fillStyle='rgba(16,35,59,.95)'
+paint.beginPath();paint.roundRect(0,0,1600,254,45);paint.fill()
+paint.fillStyle='white'
+paint.beginPath();paint.roundRect(26,27,206,200,40);paint.fill()
+paint.save();paint.translate(33,47);paint.scale(4,4)
+function logoTile(x,y,w,h,r,angle,cx,cy,fill,pips){
+ paint.save();paint.translate(cx,cy);paint.rotate(angle*pi/180);paint.translate(-cx,-cy)
+ paint.fillStyle=fill;paint.beginPath();paint.roundRect(x,y,w,h,r);paint.fill()
+ if(angle>0){paint.strokeStyle='white';paint.lineWidth=2;paint.stroke();paint.fillStyle='white';paint.fillRect(24,19.5,13,1)}
+ paint.fillStyle='white'
+ for(const [a,b,size] of pips){paint.beginPath();paint.arc(a,b,size,0,2*pi);paint.fill()}
+ paint.restore()
+}
+logoTile(4,6,17,31,4,-21,12,22,'#192d49',[[10,12,2],[15,17,2],[12,29,2]])
+logoTile(20,2,21,36,5,13,31,20,'#0789ef',[[30.5,11.5,2.4],[27.5,25,2],[33.5,31,2]])
+paint.restore()
+paint.fillStyle='white';paint.font='italic bold 96px Arial,sans-serif'
+paint.fillText('Domino Lab',270,111,570)
+paint.fillStyle='#82d5ff';paint.font='bold 64px Arial,sans-serif'
+paint.fillText('Create yours for free',894,108,665)
+paint.fillStyle='#e3f1ff';paint.font='62px Arial,sans-serif'
+paint.fillText('christopheconiglio.github.io/Domino-Lab/',270,202,1290)
+const signature=new T.Scene()
+const labelMaterial=new T.ShaderMaterial({
+ uniforms:{badge:{value:new T.CanvasTexture(badgeCanvas)},alpha:{value:0},wide:{value:0},high:{value:0}},
+ transparent:true,depthWrite:false,depthTest:false,
+ vertexShader:`varying vec2 v;uniform float wide,high,alpha;void main(){
+ v=uv;gl_Position=vec4(-.94+uv.x*wide,-.91+uv.y*high-.024*(1.-alpha),0.,1.);}`,
+ fragmentShader:`varying vec2 v;uniform sampler2D badge;uniform float alpha;void main(){
+ vec4 c=texture2D(badge,v);gl_FragColor=vec4(c.rgb,c.a*alpha);}`
+})
+const labelPlane=new T.Mesh(new T.PlaneGeometry(2,2),labelMaterial)
+labelPlane.frustumCulled=false;signature.add(labelPlane)
+function endCredit(t){
+ const elapsed=(t-25)*duration/25+Math.min(2,duration*.17)
+ if(!id('credit').checked||elapsed<=0)return
+ const u=labelMaterial.uniforms
+ u.alpha.value=smooth(elapsed/.28)
+ u.wide.value=camera.aspect<1?1.78:.96
+ u.high.value=u.wide.value*camera.aspect*254/1600
+ const clear=renderer.autoClear
+ renderer.autoClear=false
+ try{renderer.render(signature,camera)}finally{renderer.autoClear=clear}
+}
+
 let dirty=true
 function render(t=time,studio=!film){
  if(!mesh)return
@@ -4635,6 +4737,7 @@ function render(t=time,studio=!film){
  }else filmCamera(t)
  if(dirty||!studio){update(t,studio);dirty=false}
  draw(t,studio)
+ if(!studio)endCredit(t)
 }
 function resize(){
  if(exporting)return
@@ -4700,12 +4803,15 @@ function edit(){
 }
 let appliedText=''
 function messageState(){
- const value=id('message').value
+ const input=id('message'),chars=segments(input.value)
+ if(chars.length>150)input.value=chars.slice(0,150).join('')
+ const value=input.value
  id('empty').hidden=!value
- id('length').textContent=value.length+' / 48'
+ id('length').textContent=Math.min(chars.length,150)+' / 150'
  id('done').classList.toggle('pending',value!==appliedText)
 }
 function applyMessage(){
+ messageState()
  if(id('message').value!==appliedText)rebuild()
 }
 function rebuild(){
@@ -4740,7 +4846,8 @@ id('play').onclick=()=>{
 id('seek').oninput=e=>{let position=+e.target.value;applyMessage();stop();time=position;if(!film)enter();render();hud()}
 id('restart').onclick=edit
 id('sound').onclick=()=>{muted=!muted;id('sound').innerHTML=icon(muted?'mute':'sound');id('sound').title=muted?'Unmute':'Mute';listen()}
-id('message').oninput=()=>{example=false;messageState()}
+id('message').oninput=e=>{example=false;if(!e.isComposing)messageState()}
+ id('message').oncompositionend=messageState
 id('empty').onclick=()=>{id('message').value='';example=false;messageState()}
 function topIcon(){
  let b=id('top');b.title=topView?'3D view':'Top view';b.ariaLabel=b.title;b.ariaPressed=topView;b.classList.toggle('on',topView)
