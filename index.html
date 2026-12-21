@@ -125,6 +125,11 @@ aside section{padding-top:0;border-top:none;margin-top:18px}
 #settings .row:last-child{flex-wrap:wrap;gap:4px}#settings .row:last-child label{width:100%;margin-bottom:5px}
 #extras{margin-top:5px;padding-bottom:12px}
 @media(max-width:800px){.float{justify-content:flex-start;gap:10px}.meta{top:68px}#edit{height:44px;padding:0 12px}#sizes{flex:1;max-width:275px;margin-left:auto}#sizes button{width:auto;flex:1;height:37px;font-size:11px}#sizes b{font-size:10px}#routes svg{height:34px}.open aside{padding-top:0;max-height:96%;overscroll-behavior:contain}aside>.row:first-child{position:sticky;top:0;background:white;z-index:5;padding:12px 0 5px}#sources{max-width:min(290px,36dvh)}}
+#creditOption{position:absolute;left:16px;bottom:104px;display:flex;align-items:center;gap:7px;cursor:pointer;background:#ffffffed;padding:9px 11px;border:1px solid var(--line);border-radius:11px;box-shadow:var(--shade);font-size:12px;letter-spacing:0;font-weight:600}
+#credit{width:17px;height:17px;margin:0;cursor:pointer}
+body.film #creditOption{display:none}
+@media(min-width:1310px){#creditOption{bottom:38px}}
+@media(max-width:800px){#creditOption{bottom:calc(80px + env(safe-area-inset-bottom));left:12px;font-size:11px}}
 </style></head>
 <body>
 <header>
@@ -159,6 +164,7 @@ aside section{padding-top:0;border-top:none;margin-top:18px}
 <div class="float"><button id="edit" class="primary" data-icon="edit">Edit</button><div id="sizes" aria-label="Domino count"><button data-size="2000">Small<b>2k</b></button><button data-size="4000">Medium<b>4k</b></button><button data-size="6000">Large<b>6k</b></button></div></div>
 <div class="tools"><button id="plus" title="Zoom in" data-icon="plus"></button><button id="minus" title="Zoom out" data-icon="minus"></button><button id="top" title="Top view" aria-label="Top view" data-icon="cube"></button><button id="reset" title="Fit design" data-icon="fit"></button></div>
 <div class="bar"><button class="primary" id="play" title="Play" data-icon="play"></button><button id="restart" class="plain" title="Reset" data-icon="restart"></button><input id="seek" type="range" min="0" max="25" step=".01" value="0" aria-label="Video position"><time>0:00 <span>/ 0:25</span></time><button id="sound" class="plain" title="Sound" data-icon="sound"></button><button class="plain" id="full" title="Full screen" data-icon="fit"></button></div>
+<label id="creditOption" title="Show the GitHub address at the end of the video"><input autocomplete="off" type="checkbox" id="credit">Done with Domino-Lab</label>
 <div id="notice" hidden></div></div></main>
 <dialog id="emojiModal"><h2>Custom emoji</h2><p>Type or paste one emoji. Its colors come from your device.</p><div id="emojiList"></div><input id="symbol" aria-label="Emoji" type="text" maxlength="32" placeholder="🎅" autocomplete="off"><p id="validation" role="status"></p><div class="row"><button id="discard">Cancel</button><button id="apply" class="primary">Use emoji</button></div></dialog>
 <dialog id="modal"><h2>Export MP4</h2><p id="status"></p><div id="options"><label for="quality">Quality</label><select id="quality"><option value="2160">4K UHD · 2160p · 30 fps</option><option value="1080" selected>Full HD · 1080p · 60 fps</option><option value="720">HD · 720p · 30 fps</option></select><button class="primary" id="save" data-icon="download">Create video</button></div><progress max="1" value="0" hidden></progress><a id="download" class="primary" download="Domino-Lab.mp4" hidden>Download MP4</a><button id="cancel">Cancel</button></dialog>
@@ -4507,8 +4513,6 @@ confetti.frustumCulled=false;scene.add(confetti)
 let rand=i=>Math.sin(i*351.54+14.28)*43758.5%1
 function update(t,studio){
  let pal=palette(),clock=timing(t)*120,first=rows[0]
- const retreat=studio?0:smooth((t-15.6)/4.8)*Math.max(boardH,boardW/camera.aspect)
- props.position.z=-retreat
  ball.position.x=first.x-Math.sin(first.az)*(t<.56?2.7-2.05*t/.56:.65+.54*(1-Math.exp(-4*(t-.56))))
  ball.position.z=first.z-first.cosDir*(t<.56?2.7-2.05*t/.56:.65+.54*(1-Math.exp(-4*(t-.56))))
  ballShade.position.set(ball.position.x+.06,.01,ball.position.z-.08)
@@ -4519,7 +4523,6 @@ function update(t,studio){
  tiles.forEach((p,i)=>{
   let r=p.r,a=r.angle,c=Math.cos(a),s=Math.sin(a),shift=.775*s+.17*(1-c)
   dummy.position.set(p.x+.009*Math.sin(i*45)+p.sin*shift,(r.y||0)+.775*c+.17*s,p.z+.013*Math.sin(i*37)+p.cos*shift)
-  if(r.kind!=='grid')dummy.position.z-=retreat
   if(studio&&r.kind==='grid'){
    dummy.rotation.set(.53,p.angle+pi,0,'YXZ')
    dummy.position.y=.775*Math.cos(.53)+.17*Math.sin(.53)
@@ -4625,6 +4628,44 @@ function draw(t,studio){
  renderer.render(lensScene,camera)
 }
 
+const badgeCanvas=document.createElement('canvas')
+badgeCanvas.width=1600;badgeCanvas.height=254
+const paint=badgeCanvas.getContext('2d')
+paint.fillStyle='rgba(16,35,59,.93)'
+paint.beginPath();paint.roundRect(0,0,1600,254,45);paint.fill()
+paint.fillStyle='#1998ff'
+paint.save();paint.translate(109,127);paint.rotate(-.22)
+paint.beginPath();paint.roundRect(-47,-81,94,162,16);paint.fill()
+paint.fillStyle='white'
+for(const [x,y] of [[-17,-57],[17,-26],[0,40]]){paint.beginPath();paint.arc(x,y,10,0,2*pi);paint.fill()}
+paint.fillRect(-34,-2,68,4);paint.restore()
+paint.fillStyle='white';paint.font='bold 79px Arial,sans-serif'
+paint.fillText('Done with Domino-Lab',215,107)
+paint.fillStyle='#bcdeff';paint.font='58px Arial,sans-serif'
+paint.fillText('github.com/ChristopheCONIGLIO/Domino-Lab',215,195,1330)
+const signature=new T.Scene()
+const labelMaterial=new T.ShaderMaterial({
+ uniforms:{badge:{value:new T.CanvasTexture(badgeCanvas)},alpha:{value:0},wide:{value:0},high:{value:0}},
+ transparent:true,depthWrite:false,depthTest:false,
+ vertexShader:`varying vec2 v;uniform float wide,high,alpha;void main(){
+ v=uv;gl_Position=vec4(-.94+uv.x*wide,-.91+uv.y*high-.024*(1.-alpha),0.,1.);}`,
+ fragmentShader:`varying vec2 v;uniform sampler2D badge;uniform float alpha;void main(){
+ vec4 c=texture2D(badge,v);gl_FragColor=vec4(c.rgb,c.a*alpha);}`
+})
+const labelPlane=new T.Mesh(new T.PlaneGeometry(2,2),labelMaterial)
+labelPlane.frustumCulled=false;signature.add(labelPlane)
+function endCredit(t){
+ const elapsed=(t-25)*duration/25+Math.min(2,duration*.17)
+ if(!id('credit').checked||elapsed<=0)return
+ const u=labelMaterial.uniforms
+ u.alpha.value=smooth(elapsed/.28)
+ u.wide.value=camera.aspect<1?1.57:.82
+ u.high.value=u.wide.value*camera.aspect*254/1600
+ const clear=renderer.autoClear
+ renderer.autoClear=false
+ try{renderer.render(signature,camera)}finally{renderer.autoClear=clear}
+}
+
 let dirty=true
 function render(t=time,studio=!film){
  if(!mesh)return
@@ -4635,6 +4676,7 @@ function render(t=time,studio=!film){
  }else filmCamera(t)
  if(dirty||!studio){update(t,studio);dirty=false}
  draw(t,studio)
+ if(!studio)endCredit(t)
 }
 function resize(){
  if(exporting)return
