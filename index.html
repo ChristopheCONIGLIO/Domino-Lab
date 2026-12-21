@@ -139,7 +139,7 @@ body.film #creditOption{display:none}
 </header>
 <main><div id="backdrop"></div><aside>
 <div class="row"><label for="message">Message <small>optional</small></label><button id="empty" title="Clear text" aria-label="Clear text">×</button><small id="length"></small><button class="primary" id="done">Done</button></div>
-<textarea id="message" maxlength="48" rows="2" placeholder="Add a message…" spellcheck="false">LOVE</textarea>
+<textarea id="message" data-limit="150" rows="3" placeholder="Add a message…" spellcheck="false">LOVE</textarea>
 <div id="sources">
 <label id="photo"><svg viewBox="0 0 56 56" fill="none" aria-hidden="true"><rect x="4" y="12" width="38" height="34" rx="6" fill="#8bc7ff" transform="rotate(-12 23 29)"/><rect x="10" y="10" width="40" height="36" rx="6" fill="#fff" stroke="#177fe9" stroke-width="2.6"/><circle cx="22" cy="21" r="4" fill="#ffb535"/><path d="M14 39l10-11 5 5 8-11 9 11v9H14z" fill="#2287f2"/></svg><canvas hidden id="photoMini"></canvas><span>Add photo</span><input id="upload" type="file" accept="image/*,.heic,.heif" aria-label="Add photo"></label>
 <button id="custom"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="22" fill="#ffbc28"/><circle cx="28" cy="26" r="21" fill="#ffda54"/><path d="M18 23q3-6 6 0m8 0q3-6 6 0" stroke="#583315" stroke-width="3.3" stroke-linecap="round" fill="none"/><path d="M16 30Q28 35 40 30C39 45 17 45 16 30" fill="#583315"/><path d="M21 39q6-6 14 0-7 6-14 0" fill="#ff7582"/></svg><strong hidden></strong><span>Add emoji</span></button>
@@ -4117,8 +4117,43 @@ function glyph(c){
  if(base.length>1)arr.push(...(base[1]==='̈'?[[1,-2],[3,-2]]:base[1]==='̧'?[[2,7],[1,8]]:base[1]==='̂'?[[1,-2],[2,-3],[3,-2]]:[[2,-2],[base[1]==='̀'?1:3,-3]]))
  return {w:cols.length,arr}
 }
+const splitter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null
+const segments=s=>splitter?Array.from(splitter.segment(s),x=>x.segment):Array.from(s)
+function balanced(msg){
+ const rows=msg.split(/\n+/).map(s=>s.trim()).filter(Boolean)
+ if(rows.length>22)return balanced(rows.join(' '))
+ const widths=new Map()
+ const measure=s=>Array.from(s).reduce((n,c)=>{
+  if(!widths.has(c))widths.set(c,glyph(c).w+1)
+  return n+widths.get(c)
+ },-1)
+ const ratio=portrait?9/16:16/9
+ let best=Infinity,result=[]
+ const extra=motif==='None'?0:motif==='Custom'?(customArt.h||customArt.size||26)+3:18
+ for(let cap=portrait?38:54;cap<=(portrait?100:160);cap+=3){
+  let lines=[],penalty=0
+  for(let row of rows){
+   let words=row.split(/\s+/),line=''
+   for(let word of words){
+    if(line&&measure(line+' '+word)>cap){lines.push(line);line=''}
+    while(measure(word)>cap){
+     let chars=Array.from(word),n=1
+     while(n<chars.length&&measure(chars.slice(0,n+1).join(''))<=cap)n++
+     lines.push(chars.slice(0,n).join(''));word=chars.slice(n).join('');penalty+=8
+    }
+    line+= (line?' ':'')+word
+   }
+   if(line)lines.push(line)
+  }
+  let w=Math.max(...lines.map(measure)),h=lines.length*9+extra+lines.filter(l=>/[À-Ý]/.test(l)).length*3
+  let score=Math.max(w/ratio,h)+penalty+lines.reduce((z,l)=>z+(1-measure(l)/w)**2*4,0)
+  if(score<best){best=score;result=lines}
+ }
+ return result
+}
+
 function artwork(){
- const msg=id('message').value.trim().toUpperCase().replace(/❤️?/gu,'♥')
+ const msg=id('message').value.trim().normalize('NFC').toUpperCase().replace(/[‘’]/g,"'").replace(/[–—]/g,'-').replace(/…/g,'...').replace(/❤️?/gu,'♥')
  let lines=[],max=portrait?8:15
  for(let para of msg.split(/\n/)){
   let row=''
@@ -4129,6 +4164,8 @@ function artwork(){
   }
   if(row)lines.push(row)
  }
+ const long=msg.length>35||lines.length>5
+ if(long)lines=balanced(msg)
  let dots=[],pal=palette(),pat=patterns[motif]||[],h=0,w=0
  if(motif==="Custom"){dots=customArt.dots.slice();h=customArt.h||customArt.size||26;w=customArt.w||customArt.size||26}
  if(pat.length){
@@ -4168,7 +4205,7 @@ function artwork(){
   if(h)h+=2
   if(chars.some(g=>g.arr.some(p=>p[1]<0)))h+=3
   chars.forEach((g,i)=>{
-   let c=theme==='Rainbow'?pal[i%pal.length]:theme==='Christmas'?pal[idx%2?0:2]:theme==='Love'?pal[0]:pal[0]
+   let c=long&&theme==='Rainbow'?['#b51c41','#a4430e','#00644d','#0059b9','#6237b9'][idx%5]:theme==='Rainbow'?pal[i%pal.length]:theme==='Christmas'?pal[idx%2?0:2]:theme==='Love'?pal[0]:pal[0]
    g.arr.forEach(([x,y])=>dots.push([left+x,h+y,c]));left+=g.w+1
   })
   h+=7
@@ -4186,6 +4223,7 @@ function artwork(){
   if(score<best){best=score;scale=factor}
  }
  dots=[]
+ if(text.length)scale=Math.max(1,scale)
  const W=Math.max(2,Math.round(w*scale))
  function raster(items,width,height,top,finalW,finalH){
   const pixels=new Map()
@@ -4214,7 +4252,7 @@ function artwork(){
   }else raster(picture,pictureWidth,pictureHeight,h,pw,ph)
   h+=ph
  }
- return {dots,w:W,h:Math.max(h,4),offset:(h-1)/2}
+ return {dots,long,w:W,h:Math.max(h,4),offset:(h-1)/2}
 
 }
 const stage=id('stage'),canvas=id('scene'),renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true})
@@ -4300,9 +4338,9 @@ function simulate(rows){
  for(let i=0;i<N;i++){rows[i].hit=Infinity;rows[i].samples=[]}
  rows[0].hit=0;v[0]=4.6
  let last=0,end=0
- for(let step=0;step<360*32;step++){
+ for(let step=0;step<360*Math.max(32,N*.15);step++){
   let t=step*dt
-  for(let i=0;i<=last;i++){
+  for(let i=Math.max(0,last-26);i<=last;i++){
    sin[i]=Math.sin(a[i]);cos[i]=Math.cos(a[i])
    if(step%3===0)rows[i].samples.push(a[i])
    v[i]+=dt*(1.5*g*(H*sin[i]-D*cos[i])/(H*H+D*D)-.12*v[i])
@@ -4333,7 +4371,7 @@ function simulate(rows){
    }
    if(a[last]+dt*v[last]>pi/2)v[last]=v[last]>1?-.115*v[last]:(pi/2-a[last])/dt
   }
-  for(let i=0;i<=last;i++){
+  for(let i=Math.max(0,last-26);i<=last;i++){
    if(i<last-26){v[i]=0;continue}
    a[i]=clamp(a[i]+dt*v[i],0,pi/2)
    if(a[i]===0&&v[i]<0)v[i]=0
@@ -4479,6 +4517,10 @@ function generate(){
  for(let r of motionRows){r.z=-r.z;r.az=pi-(r.az??pi)}
  for(let m of props.children)m.position.z=-m.position.z
  let keys=[[0,.56],[rows[straight].hit,3.7],[rows[fanAt].hit,7.85],[rows[gridAt].hit,12.6],[finish,20.65],[finish+.49,21.65]]
+ if(art.long){
+  for(let k=0;k<4;k++)keys[k][1]*=.64
+  keys[4][1]=17.6;keys[5][1]=18.55
+ }
  timing=(t,reverse=false)=>{
   let i=reverse?0:1,k=1
   while(k<keys.length-1&&keys[k][i]<t)k++
@@ -4557,10 +4599,10 @@ function frame(target,az,el,dist){
 }
 function fit(az,el){
  let center=bounds.getCenter(V()),q=V(),d=0,k=Math.tan(camera.fov*pi/360)
- if(photoFocus)center.set(0,.7,1.65)
+ if(photoFocus||art.long)center.set(0,.7,1.65)
  frame(center,az,el,1);let inv=camera.quaternion.clone().invert()
  for(let p of tiles){
-  if(photoFocus&&p.r.kind!=="grid")continue
+  if((photoFocus||art.long)&&p.r.kind!=="grid")continue
   q.set(p.x,.7,p.z).sub(center).applyQuaternion(inv)
   d=Math.max(d,q.z+Math.max((Math.abs(q.x)+1.4)/camera.aspect,Math.abs(q.y)+1.4)/k)
  }
@@ -4573,24 +4615,33 @@ function follow(t){
  return V(mix(a.x,b.x,f),.76+mix(a.y||0,b.y||0,f),mix(a.z,b.z,f))
 }
 function filmCamera(t){
+ const clock=t
+ if(art.long)t=clock<8.064?clock/.64:12.6+(clock-8.064)*8.05/9.536
  let side=seed%2?-1:1,ratio=camera.aspect,k=Math.tan(camera.fov*pi/360),r=rows[0]
  if(t<3.7){
-  let f=smooth((t-.3)/3.4),p=follow(t+.09)
+  let f=smooth((t-.3)/3.4),p=follow(clock+.09)
   p.x-=r.sinDir*(1-f)*.95;p.z-=r.cosDir*(1-f)*.95
   frame(p,r.az+pi-side*mix(.69,1.12,f),mix(id("route").selectedIndex===1?.93:.34,.62,f),mix(8.9,11,f)/Math.sqrt(Math.min(1,ratio)))
  }else if(t<7.6){
-  let f=smooth((t-3.7)/3.9),p=follow(t+.08)
+  let f=smooth((t-3.7)/3.9),p=follow(clock+.08)
   frame(p,side*mix(.78,.28,f),mix(.84,1.12,f),mix(id('route').selectedIndex===1?21:15,10,f)/Math.min(1,ratio))
  }else if(t<12.15){
-  let f=(t-7.6)/4.55,p=follow(t)
+  let f=(t-7.6)/4.55,p=follow(clock)
   let span=10+boardW*f
   let d=Math.max(span/ratio,span*.7)/(2*k)
   let el=Math.min(mix(.86,1.23,f),Math.acos(clamp((boardH/2+3-p.z)/d,0,.68)))
   frame(p,-side*.13*(1-f),el,d)
  }else{
+  if(art.long){
+   const f=smooth((clock-7.77)/9.6),distance=Math.max((boardW+6)/ratio,boardH+5)/(2*k)
+   let p=follow(clock)
+   p.z=mix(Math.min(2.85,p.z+boardH*.12),2.85,f);p.y=.45
+   frame(p,0,mix(1.13,1.5705,f),mix((boardW+7)/(2*k*ratio),distance,f))
+   return
+  }
   const reveal=smooth((t-12.15)/8.5),finish=clamp((t-20.65)/4.35)
   const glide=1-(1-finish)**2
-  const p=follow(t)
+  const p=follow(clock)
   p.z=mix(Math.min(p.z,2.85),2.85,reveal);p.y=mix(.76,.38,reveal)
   const fitDist=Math.max(boardW/ratio,boardH)/(2*k)
   const startDist=Math.max((boardW+10)/ratio,(boardW+10)*.7)/(2*k)
@@ -4752,12 +4803,15 @@ function edit(){
 }
 let appliedText=''
 function messageState(){
- const value=id('message').value
+ const input=id('message'),chars=segments(input.value)
+ if(chars.length>150)input.value=chars.slice(0,150).join('')
+ const value=input.value
  id('empty').hidden=!value
- id('length').textContent=value.length+' / 48'
+ id('length').textContent=Math.min(chars.length,150)+' / 150'
  id('done').classList.toggle('pending',value!==appliedText)
 }
 function applyMessage(){
+ messageState()
  if(id('message').value!==appliedText)rebuild()
 }
 function rebuild(){
@@ -4792,7 +4846,8 @@ id('play').onclick=()=>{
 id('seek').oninput=e=>{let position=+e.target.value;applyMessage();stop();time=position;if(!film)enter();render();hud()}
 id('restart').onclick=edit
 id('sound').onclick=()=>{muted=!muted;id('sound').innerHTML=icon(muted?'mute':'sound');id('sound').title=muted?'Unmute':'Mute';listen()}
-id('message').oninput=()=>{example=false;messageState()}
+id('message').oninput=e=>{example=false;if(!e.isComposing)messageState()}
+ id('message').oncompositionend=messageState
 id('empty').onclick=()=>{id('message').value='';example=false;messageState()}
 function topIcon(){
  let b=id('top');b.title=topView?'3D view':'Top view';b.ariaLabel=b.title;b.ariaPressed=topView;b.classList.toggle('on',topView)
