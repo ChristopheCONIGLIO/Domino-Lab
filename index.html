@@ -164,7 +164,7 @@ body.film #creditOption{display:none}
 <div class="float"><button id="edit" class="primary" data-icon="edit">Edit</button><div id="sizes" aria-label="Domino count"><button data-size="2000">Small<b>2k</b></button><button data-size="4000">Medium<b>4k</b></button><button data-size="6000">Large<b>6k</b></button></div></div>
 <div class="tools"><button id="plus" title="Zoom in" data-icon="plus"></button><button id="minus" title="Zoom out" data-icon="minus"></button><button id="top" title="Top view" aria-label="Top view" data-icon="cube"></button><button id="reset" title="Fit design" data-icon="fit"></button></div>
 <div class="bar"><button class="primary" id="play" title="Play" data-icon="play"></button><button id="restart" class="plain" title="Reset" data-icon="restart"></button><input id="seek" type="range" min="0" max="25" step=".01" value="0" aria-label="Video position"><time>0:00 <span>/ 0:25</span></time><button id="sound" class="plain" title="Sound" data-icon="sound"></button><button class="plain" id="full" title="Full screen" data-icon="fit"></button></div>
-<label id="creditOption" title="Show the GitHub address at the end of the video"><input autocomplete="off" type="checkbox" id="credit">Done with Domino-Lab</label>
+<label id="creditOption" title="Show the logo and app address at the end of the video"><input autocomplete="off" type="checkbox" id="credit">Show logo ⭐</label>
 <div id="notice" hidden></div></div></main>
 <dialog id="emojiModal"><h2>Custom emoji</h2><p>Type or paste one emoji. Its colors come from your device.</p><div id="emojiList"></div><input id="symbol" aria-label="Emoji" type="text" maxlength="32" placeholder="🎅" autocomplete="off"><p id="validation" role="status"></p><div class="row"><button id="discard">Cancel</button><button id="apply" class="primary">Use emoji</button></div></dialog>
 <dialog id="modal"><h2>Export MP4</h2><p id="status"></p><div id="options"><label for="quality">Quality</label><select id="quality"><option value="2160">4K UHD · 2160p · 30 fps</option><option value="1080" selected>Full HD · 1080p · 60 fps</option><option value="720">HD · 720p · 30 fps</option></select><button class="primary" id="save" data-icon="download">Create video</button></div><progress max="1" value="0" hidden></progress><a id="download" class="primary" download="Domino-Lab.mp4" hidden>Download MP4</a><button id="cancel">Cancel</button></dialog>
@@ -4631,18 +4631,28 @@ function draw(t,studio){
 const badgeCanvas=document.createElement('canvas')
 badgeCanvas.width=1600;badgeCanvas.height=254
 const paint=badgeCanvas.getContext('2d')
-paint.fillStyle='rgba(16,35,59,.93)'
+paint.fillStyle='rgba(16,35,59,.95)'
 paint.beginPath();paint.roundRect(0,0,1600,254,45);paint.fill()
-paint.fillStyle='#1998ff'
-paint.save();paint.translate(109,127);paint.rotate(-.22)
-paint.beginPath();paint.roundRect(-47,-81,94,162,16);paint.fill()
 paint.fillStyle='white'
-for(const [x,y] of [[-17,-57],[17,-26],[0,40]]){paint.beginPath();paint.arc(x,y,10,0,2*pi);paint.fill()}
-paint.fillRect(-34,-2,68,4);paint.restore()
-paint.fillStyle='white';paint.font='bold 79px Arial,sans-serif'
-paint.fillText('Done with Domino-Lab',215,107)
-paint.fillStyle='#bcdeff';paint.font='58px Arial,sans-serif'
-paint.fillText('github.com/ChristopheCONIGLIO/Domino-Lab',215,195,1330)
+paint.beginPath();paint.roundRect(26,27,206,200,40);paint.fill()
+paint.save();paint.translate(33,47);paint.scale(4,4)
+function logoTile(x,y,w,h,r,angle,cx,cy,fill,pips){
+ paint.save();paint.translate(cx,cy);paint.rotate(angle*pi/180);paint.translate(-cx,-cy)
+ paint.fillStyle=fill;paint.beginPath();paint.roundRect(x,y,w,h,r);paint.fill()
+ if(angle>0){paint.strokeStyle='white';paint.lineWidth=2;paint.stroke();paint.fillStyle='white';paint.fillRect(24,19.5,13,1)}
+ paint.fillStyle='white'
+ for(const [a,b,size] of pips){paint.beginPath();paint.arc(a,b,size,0,2*pi);paint.fill()}
+ paint.restore()
+}
+logoTile(4,6,17,31,4,-21,12,22,'#192d49',[[10,12,2],[15,17,2],[12,29,2]])
+logoTile(20,2,21,36,5,13,31,20,'#0789ef',[[30.5,11.5,2.4],[27.5,25,2],[33.5,31,2]])
+paint.restore()
+paint.fillStyle='white';paint.font='italic bold 96px Arial,sans-serif'
+paint.fillText('Domino Lab',270,111,570)
+paint.fillStyle='#82d5ff';paint.font='bold 64px Arial,sans-serif'
+paint.fillText('Create yours for free',894,108,665)
+paint.fillStyle='#e3f1ff';paint.font='62px Arial,sans-serif'
+paint.fillText('christopheconiglio.github.io/Domino-Lab/',270,202,1290)
 const signature=new T.Scene()
 const labelMaterial=new T.ShaderMaterial({
  uniforms:{badge:{value:new T.CanvasTexture(badgeCanvas)},alpha:{value:0},wide:{value:0},high:{value:0}},
@@ -4659,7 +4669,7 @@ function endCredit(t){
  if(!id('credit').checked||elapsed<=0)return
  const u=labelMaterial.uniforms
  u.alpha.value=smooth(elapsed/.28)
- u.wide.value=camera.aspect<1?1.57:.82
+ u.wide.value=camera.aspect<1?1.78:.96
  u.high.value=u.wide.value*camera.aspect*254/1600
  const clear=renderer.autoClear
  renderer.autoClear=false
